@@ -1,0 +1,18 @@
+[Unit]
+Description=Danmaku Service
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/danmaku
+Environment=PATH=/root/.nvm/versions/node/v16.20.2/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/root/.nvm/versions/node/v16.20.2/bin/node /root/danmaku/bin/www
+Restart=on-failure
+RestartSec=10
+MemoryMax=1G
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

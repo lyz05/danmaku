@@ -95,6 +95,12 @@
             近一个月解析量：<span id="month_visited">加载中...</span>
         </div>
 
+        <% if (icp) { %>
+        <div class="row">
+            <a href="https://beian.miit.gov.cn" target="_blank" rel="noopener noreferrer"><%= icp %></a>
+        </div>
+        <% } %>
+
     </footer>
 </div>
 

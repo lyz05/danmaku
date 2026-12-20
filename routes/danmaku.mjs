@@ -91,6 +91,7 @@ async function index(req, res) {
 		urls,
 		names,
 		domains,
+		icp: process.env.ICP_NUMBER || "",
 	});
 }
 
