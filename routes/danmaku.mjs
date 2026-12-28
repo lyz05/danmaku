@@ -48,7 +48,7 @@ async function build_response(url, req) {
 			httpAgent,
 			httpsAgent,
 			beforeRedirect: (options) => {
-				const redirectUrl = new URL(`${options.protocol}//${options.hostname}${options.path}`);
+				const redirectUrl = new URL(options.href);
 				if (redirectUrl.protocol !== "http:" && redirectUrl.protocol !== "https:") {
 					throw new Error("重定向协议不受支持");
 				}
