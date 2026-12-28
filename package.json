@@ -39,6 +39,7 @@
     "pako": "^1.0.11",
     "querystring": "^0.2.1",
     "sqlite3": "^5.1.7",
+    "ssrf-req-filter": "^1.1.1",
     "whacko": "^0.19.1",
     "xml-js": "^1.6.11"
   },

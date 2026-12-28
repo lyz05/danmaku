@@ -1,5 +1,8 @@
 import express from "express";
 import axios from "axios";
+import http from "http";
+import https from "https";
+import ssrfFilter from "ssrf-req-filter";
 import { createSourceList } from "./sources.mjs";
 import db from "../utils/db.js";
 
@@ -7,8 +10,32 @@ const router = express.Router();
 const list = createSourceList();
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
+// 复用带 SSRF 过滤的 agent，拦截解析到内网/回环/链路本地 IP 的请求
+const { requestFilterHandler } = ssrfFilter;
+const httpAgent = requestFilterHandler(new http.Agent({ keepAlive: true }));
+const httpsAgent = requestFilterHandler(new https.Agent({ keepAlive: true }));
+
+function getSource(url) {
+	let parsed;
+	try {
+		parsed = new URL(url);
+	} catch (e) {
+		return undefined;
+	}
+	if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+		return undefined;
+	}
+	return list.find(item => parsed.hostname === item.domain || parsed.hostname.endsWith(`.${item.domain}`));
+}
+
 // 返回对象{msg: "ok", title: "标题", content: []}
 async function build_response(url, req) {
+	// 循环找到对应的解析器
+	const fc = getSource(url);
+	// 找不到对应的解析器
+	if (fc === undefined) {
+		return { "msg": "传入链接非法或URL不在支持的视频网站中" };
+	}
 	// 测试url是否能下载
 	try {
 		const response = await axios.get(url, {
@@ -16,10 +43,22 @@ async function build_response(url, req) {
 				"Accept-Encoding": "gzip,deflate,compress",
 				"User-Agent": UA
 			},
-			maxRedirects: 10
+			maxRedirects: 10,
+			timeout: 10000,
+			httpAgent,
+			httpsAgent,
+			beforeRedirect: (options) => {
+				const redirectUrl = new URL(`${options.protocol}//${options.hostname}${options.path}`);
+				if (redirectUrl.protocol !== "http:" && redirectUrl.protocol !== "https:") {
+					throw new Error("重定向协议不受支持");
+				}
+				if (getSource(redirectUrl.href) === undefined) {
+					throw new Error("重定向到不支持的视频网站");
+				}
+				url = redirectUrl.href;
+			}
 		});
-		url = response.request.res.responseUrl || url;
-        console.log("重定向后最终URL:", url);
+		console.log("重定向后最终URL:", url);
 	} catch (e) {
 		console.log("尝试打开传入页面失败" + e.message);
 		// 如果是 403 错误，不报错，继续执行
@@ -28,17 +67,6 @@ async function build_response(url, req) {
 		} else {
 			return { msg: "传入的链接非法！请检查链接能否能在浏览器正常打开" };
 		}
-	}
-	// 循环找到对应的解析器
-	let fc = undefined;
-	for (let item of list) {
-		if (url.indexOf(item.domain) !== -1) {
-			fc = item;
-		}
-	}
-	// 找不到对应的解析器
-	if (fc === undefined) {
-		return { "msg": "不支持的视频网址" };
 	}
 	// 捕获所有错误并添加日志
 	let ret;
