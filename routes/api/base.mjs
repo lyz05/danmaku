@@ -1,5 +1,4 @@
 import { filesize } from "filesize";
-import pLimit from 'p-limit';
 
 export default class BaseSource {
     // 构造函数，初始化通用配置
